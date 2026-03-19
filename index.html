@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8周力量训练</title>
+<link rel="manifest" href="manifest.json">
+<style>
+body{font-family:-apple-system;padding:20px;background:#f5f7fb}
+.card{background:#fff;padding:16px;border-radius:12px;margin-top:10px}
+h2{margin-bottom:10px}
+</style>
+</head>
+<body>
+
+<h2>8周力量训练</h2>
+
+<div class="card">
+<h3>今日训练</h3>
+<div id="today"></div>
+<br>
+<label><input type="checkbox"> 今日完成</label>
+</div>
+
+<script>
+const plan = {
+"周一":"力量A（下半身）",
+"周二":"轻运动（快走/慢跑）",
+"周三":"力量B（上半身）",
+"周四":"休息/拉伸",
+"周五":"力量A",
+"周六":"轻活动",
+"周日":"休息"
+};
+
+const days=["周日","周一","周二","周三","周四","周五","周六"];
+const today=days[new Date().getDay()];
+document.getElementById("today").innerText=today+"："+plan[today];
+</script>
+
+</body>
+</html>
