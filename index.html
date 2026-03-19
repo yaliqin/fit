@@ -1,42 +1,361 @@
+
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>8周力量训练</title>
-<link rel="manifest" href="manifest.json">
-<style>
-body{font-family:-apple-system;padding:20px;background:#f5f7fb}
-.card{background:#fff;padding:16px;border-radius:12px;margin-top:10px}
-h2{margin-bottom:10px}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8周力量训练</title>
+  <style>
+    :root{
+      --bg:#f5f7fb; --card:#ffffff; --text:#1f2937; --muted:#6b7280;
+      --line:#e5e7eb; --accent:#2563eb; --ok:#16a34a; --soft:#eef4ff;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; background:var(--bg); color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+    }
+    .wrap{max-width:760px; margin:0 auto; padding:18px 14px 40px;}
+    .hero,.card,.exercise{
+      background:var(--card); border:1px solid var(--line); border-radius:18px;
+      box-shadow:0 6px 18px rgba(0,0,0,.04);
+    }
+    .hero{padding:18px; margin-bottom:14px; background:linear-gradient(135deg,#eef4ff,#fff 60%);}
+    h1{margin:0 0 6px; font-size:26px;}
+    .muted{color:var(--muted);}
+    .today-label{
+      display:inline-block; background:var(--soft); color:var(--accent); border-radius:999px;
+      padding:6px 10px; font-size:12px; margin-bottom:10px;
+    }
+    .grid{display:grid; gap:12px;}
+    .card{padding:16px;}
+    .section-title{font-size:18px; font-weight:700; margin:2px 0 10px;}
+    .top-row{display:flex; justify-content:space-between; gap:12px; align-items:flex-start; flex-wrap:wrap;}
+    .badge{
+      font-size:12px; color:var(--muted); background:#f3f4f6; border-radius:999px; padding:6px 10px;
+    }
+    .exercise{padding:14px; margin-top:10px;}
+    .exercise h3{margin:0 0 6px; font-size:17px;}
+    .exercise .meta{font-size:13px; color:var(--muted); margin-bottom:10px;}
+    .exercise-grid{display:grid; grid-template-columns:140px 1fr; gap:14px; align-items:center;}
+    .steps{margin:0; padding-left:18px; font-size:14px;}
+    .steps li{margin:5px 0;}
+    .done{
+      display:flex; align-items:center; gap:10px; margin-top:16px;
+      font-weight:600; color:var(--ok); user-select:none;
+    }
+    input[type="checkbox"]{width:22px; height:22px; accent-color:var(--ok);}
+    .small{font-size:12px; color:var(--muted);}
+    .footer{margin-top:14px;}
+    .btn{
+      border:none; background:var(--accent); color:#fff; border-radius:12px;
+      padding:10px 14px; font-size:14px;
+    }
+    .secondary{
+      background:#fff; color:var(--text); border:1px solid var(--line);
+    }
+    .btnrow{display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;}
+    textarea{
+      width:100%; min-height:84px; border:1px solid var(--line); border-radius:12px;
+      padding:10px 12px; font:inherit; margin-top:10px;
+    }
+    svg{width:100%; height:auto; display:block;}
+    @media (max-width:560px){
+      .exercise-grid{grid-template-columns:1fr;}
+    }
+  </style>
 </head>
 <body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="today-label" id="weekLabel">今日训练</div>
+      <h1 id="todayTitle">加载中...</h1>
+      <div class="muted" id="todaySubtitle"></div>
+      <div class="btnrow">
+        <button class="btn secondary" onclick="window.scrollTo({top:document.body.scrollHeight, behavior:'smooth'})">跳到打卡</button>
+        <button class="btn secondary" onclick="resetToday()">清空今日打卡</button>
+      </div>
+    </div>
 
-<h2>8周力量训练</h2>
+    <div class="card">
+      <div class="top-row">
+        <div>
+          <div class="section-title">今天练什么</div>
+          <div class="muted" id="todayIntro"></div>
+        </div>
+        <div class="badge" id="dateText"></div>
+      </div>
+      <div id="exerciseList"></div>
+    </div>
 
-<div class="card">
-<h3>今日训练</h3>
-<div id="today"></div>
-<br>
-<label><input type="checkbox"> 今日完成</label>
-</div>
+    <div class="card footer">
+      <div class="section-title">今日打卡</div>
+      <div class="muted">练完后勾选。记录会保存在这台手机当前浏览器里。</div>
+      <div id="checkList"></div>
+      <label class="done">
+        <input type="checkbox" id="allDone" onchange="saveSummaryDone()">
+        今天训练已完成
+      </label>
+      <textarea id="note" placeholder="今日记录：体感、睡眠、重量、心情……" oninput="saveNote()"></textarea>
+      <div class="small">建议只记一句：今天最明显的感觉是什么。</div>
+    </div>
+  </div>
 
-<script>
-const plan = {
-"周一":"力量A（下半身）",
-"周二":"轻运动（快走/慢跑）",
-"周三":"力量B（上半身）",
-"周四":"休息/拉伸",
-"周五":"力量A",
-"周六":"轻活动",
-"周日":"休息"
-};
+  <script>
+    const dayMap = ["周日","周一","周二","周三","周四","周五","周六"];
 
-const days=["周日","周一","周二","周三","周四","周五","周六"];
-const today=days[new Date().getDay()];
-document.getElementById("today").innerText=today+"："+plan[today];
-</script>
+    const workouts = {
+      "周一": {
+        title: "力量 A（下半身）",
+        subtitle: "重点：腿部、臀部、核心稳定",
+        intro: "先热身 5 分钟，再按顺序练下面 4 个动作。每个动作做完休息 30–45 秒。",
+        exercises: [
+          {name:"杯式深蹲", meta:"2–3组 × 8–10次", steps:["双脚与肩同宽站立","双手抱住哑铃或壶铃放胸前","屈髋屈膝坐下，再站起","膝盖方向跟脚尖一致"], key:"squat"},
+          {name:"臀桥", meta:"2–3组 × 10–12次", steps:["仰卧，屈膝，脚踩地","收紧腹部和臀部","抬高髋部到身体成一直线","顶端停 1 秒再慢慢放下"], key:"bridge"},
+          {name:"台阶上步", meta:"2组 × 每腿8次", steps:["一只脚踩上台阶","发力站上去","控制下来的速度","两侧交替完成"], key:"stepup"},
+          {name:"平板支撑", meta:"2组 × 20–30秒", steps:["前臂撑地","身体从头到脚成一直线","不要塌腰","均匀呼吸"], key:"plank"}
+        ]
+      },
+      "周二": {
+        title: "轻运动",
+        subtitle: "重点：恢复、循环、减压",
+        intro: "今天不要追求强度，目的是让身体动起来，恢复更好。",
+        exercises: [
+          {name:"快走或慢跑", meta:"20–30分钟", steps:["保持能说话的节奏","肩膀放松","结束后做小腿和臀部拉伸"], key:"walk"},
+          {name:"胸背拉伸", meta:"3–5分钟", steps:["打开胸口","轻柔拉伸背部和臀部","以舒服为准"], key:"stretch"}
+        ]
+      },
+      "周三": {
+        title: "力量 B（上半身）",
+        subtitle: "重点：背部、肩部、推拉平衡",
+        intro: "先热身 5 分钟。动作以稳定、顺畅为主，最后 2 次略有吃力即可。",
+        exercises: [
+          {name:"哑铃划船", meta:"2–3组 × 8–10次", steps:["上身微微前倾","手持哑铃向后拉","感受背部发力","缓慢放下"], key:"row"},
+          {name:"斜板俯卧撑", meta:"2–3组 × 8–10次", steps:["双手扶稳高一点的台面","身体保持一条直线","胸口靠近台面再推起"], key:"pushup"},
+          {name:"哑铃肩推", meta:"2组 × 8次", steps:["哑铃放在肩膀两侧","向上推起","不要耸肩","慢慢回到起始位置"], key:"press"},
+          {name:"弹力带拉开", meta:"2组 × 12–15次", steps:["双手与肩同高握住弹力带","向两侧拉开","感受上背部收紧","回到起始位置"], key:"band"}
+        ]
+      },
+      "周四": {
+        title: "休息 / 拉伸",
+        subtitle: "重点：恢复和舒展",
+        intro: "今天以恢复为主，做一点轻柔拉伸就很好。",
+        exercises: [
+          {name:"全身拉伸", meta:"10–20分钟", steps:["胸部、背部、臀部、大腿前侧","每个动作停 10–20 秒","呼吸放慢"], key:"stretch"}
+        ]
+      },
+      "周五": {
+        title: "力量 A（下半身）",
+        subtitle: "重点：重复巩固，动作更熟练",
+        intro: "今天继续做下肢训练。可以比周一略微熟练一点，但不需要更拼。",
+        exercises: [
+          {name:"杯式深蹲", meta:"2–3组 × 8–10次", steps:["双脚站稳","下蹲时重心放中后脚掌","起身时臀腿发力"], key:"squat"},
+          {name:"臀桥", meta:"2–3组 × 10–12次", steps:["臀部主动发力","不要用腰顶起来","顶端停 1 秒"], key:"bridge"},
+          {name:"死虫式", meta:"2组 × 每侧8次", steps:["仰卧，手脚抬起","对侧手脚缓慢伸直","腰背保持稳定"], key:"deadbug"},
+          {name:"小跳或快上台阶（可选）", meta:"2组", steps:["无不适时再做","动作轻一点","主要是给骨骼一点刺激"], key:"jump"}
+        ]
+      },
+      "周六": {
+        title: "轻活动",
+        subtitle: "重点：陪身体恢复，不完全躺平",
+        intro: "轻松活动就可以，比如散步、瑜伽、和家人出门。",
+        exercises: [
+          {name:"散步 / 轻瑜伽", meta:"20–40分钟", steps:["以轻松舒服为主","结束后做简单拉伸"], key:"walk"}
+        ]
+      },
+      "周日": {
+        title: "休息",
+        subtitle: "重点：恢复、睡眠、准备下周",
+        intro: "今天不用正式训练。让身体恢复，就是训练的一部分。",
+        exercises: [
+          {name:"轻拉伸 / 呼吸放松", meta:"5–10分钟", steps:["做几次深呼吸","轻轻活动肩颈和髋部"], key:"stretch"}
+        ]
+      }
+    };
 
+    function iconSVG(key){
+      const boxStart = '<svg viewBox="0 0 120 90" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="118" height="88" rx="14" fill="#f8fbff" stroke="#dbe3f0"/>';
+      const end = '</svg>';
+      const map = {
+        squat: boxStart + `
+          <circle cx="60" cy="18" r="8" fill="#dbeafe" stroke="#2563eb"/>
+          <line x1="60" y1="26" x2="60" y2="42" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="30" x2="42" y2="38" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="30" x2="78" y2="38" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="42" x2="44" y2="56" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="44" y1="56" x2="30" y2="70" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="42" x2="76" y2="56" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="76" y1="56" x2="90" y2="70" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <rect x="28" y="34" width="10" height="10" rx="2" fill="#93c5fd"/>
+          <rect x="82" y="34" width="10" height="10" rx="2" fill="#93c5fd"/>` + end,
+        bridge: boxStart + `
+          <line x1="14" y1="70" x2="106" y2="70" stroke="#cbd5e1" stroke-width="2"/>
+          <circle cx="28" cy="54" r="6" fill="#dbeafe" stroke="#2563eb"/>
+          <line x1="34" y1="56" x2="52" y2="61" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="52" y1="61" x2="76" y2="46" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="76" y1="46" x2="95" y2="66" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="52" y1="61" x2="70" y2="70" stroke="#334155" stroke-width="4" stroke-linecap="round"/>` + end,
+        stepup: boxStart + `
+          <rect x="68" y="52" width="30" height="18" rx="3" fill="#e5e7eb" stroke="#94a3b8"/>
+          <circle cx="40" cy="20" r="7" fill="#dbeafe" stroke="#2563eb"/>
+          <line x1="40" y1="27" x2="44" y2="42" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="44" y1="32" x2="30" y2="42" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="44" y1="32" x2="58" y2="36" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="44" y1="42" x2="55" y2="52" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="44" y1="42" x2="32" y2="62" stroke="#334155" stroke-width="4" stroke-linecap="round"/>` + end,
+        plank: boxStart + `
+          <line x1="15" y1="70" x2="105" y2="70" stroke="#cbd5e1" stroke-width="2"/>
+          <circle cx="28" cy="46" r="6" fill="#dbeafe" stroke="#2563eb"/>
+          <line x1="34" y1="48" x2="72" y2="54" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="72" y1="54" x2="92" y2="66" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="52" y1="51" x2="40" y2="66" stroke="#334155" stroke-width="4" stroke-linecap="round"/>` + end,
+        row: boxStart + `
+          <line x1="15" y1="72" x2="105" y2="72" stroke="#cbd5e1" stroke-width="2"/>
+          <circle cx="46" cy="20" r="7" fill="#dbeafe" stroke="#2563eb"/>
+          <line x1="46" y1="27" x2="42" y2="46" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="42" y1="46" x2="55" y2="60" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="42" y1="46" x2="32" y2="66" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="42" y1="36" x2="72" y2="30" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <rect x="74" y="26" width="10" height="10" rx="2" fill="#93c5fd"/>` + end,
+        pushup: boxStart + `
+          <line x1="15" y1="70" x2="105" y2="70" stroke="#cbd5e1" stroke-width="2"/>
+          <rect x="84" y="38" width="18" height="32" rx="3" fill="#e5e7eb" stroke="#94a3b8"/>
+          <circle cx="28" cy="42" r="6" fill="#dbeafe" stroke="#2563eb"/>
+          <line x1="34" y1="44" x2="68" y2="50" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="68" y1="50" x2="88" y2="50" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="52" y1="47" x2="42" y2="66" stroke="#334155" stroke-width="4" stroke-linecap="round"/>` + end,
+        press: boxStart + `
+          <circle cx="60" cy="18" r="8" fill="#dbeafe" stroke="#2563eb"/>
+          <line x1="60" y1="26" x2="60" y2="46" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="30" x2="42" y2="22" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="42" y1="22" x2="42" y2="10" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="30" x2="78" y2="22" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="78" y1="22" x2="78" y2="10" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <rect x="36" y="4" width="12" height="6" rx="2" fill="#93c5fd"/>
+          <rect x="72" y="4" width="12" height="6" rx="2" fill="#93c5fd"/>
+          <line x1="60" y1="46" x2="50" y2="70" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="46" x2="70" y2="70" stroke="#334155" stroke-width="4" stroke-linecap="round"/>` + end,
+        band: boxStart + `
+          <circle cx="60" cy="18" r="8" fill="#dbeafe" stroke="#2563eb"/>
+          <line x1="60" y1="26" x2="60" y2="48" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="34" x2="34" y2="28" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="34" x2="86" y2="28" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <path d="M34 28 Q60 10 86 28" fill="none" stroke="#60a5fa" stroke-width="4"/>
+          <line x1="60" y1="48" x2="50" y2="70" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="48" x2="70" y2="70" stroke="#334155" stroke-width="4" stroke-linecap="round"/>` + end,
+        deadbug: boxStart + `
+          <line x1="14" y1="70" x2="106" y2="70" stroke="#cbd5e1" stroke-width="2"/>
+          <circle cx="36" cy="48" r="6" fill="#dbeafe" stroke="#2563eb"/>
+          <line x1="42" y1="50" x2="58" y2="50" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="58" y1="50" x2="74" y2="38" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="58" y1="50" x2="74" y2="62" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="50" y1="50" x2="42" y2="36" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="50" y1="50" x2="42" y2="64" stroke="#334155" stroke-width="4" stroke-linecap="round"/>` + end,
+        jump: boxStart + `
+          <line x1="14" y1="72" x2="106" y2="72" stroke="#cbd5e1" stroke-width="2"/>
+          <path d="M30 62 Q60 42 90 62" fill="none" stroke="#93c5fd" stroke-width="3" stroke-dasharray="5 4"/>
+          <circle cx="60" cy="20" r="8" fill="#dbeafe" stroke="#2563eb"/>
+          <line x1="60" y1="28" x2="60" y2="46" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="34" x2="46" y2="42" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="34" x2="74" y2="42" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="46" x2="50" y2="60" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="46" x2="70" y2="60" stroke="#334155" stroke-width="4" stroke-linecap="round"/>` + end,
+        walk: boxStart + `
+          <line x1="14" y1="72" x2="106" y2="72" stroke="#cbd5e1" stroke-width="2"/>
+          <circle cx="58" cy="20" r="8" fill="#dbeafe" stroke="#2563eb"/>
+          <line x1="58" y1="28" x2="56" y2="48" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="56" y1="34" x2="42" y2="44" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="56" y1="34" x2="72" y2="40" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="56" y1="48" x2="44" y2="62" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="56" y1="48" x2="72" y2="66" stroke="#334155" stroke-width="4" stroke-linecap="round"/>` + end,
+        stretch: boxStart + `
+          <circle cx="60" cy="18" r="8" fill="#dbeafe" stroke="#2563eb"/>
+          <line x1="60" y1="26" x2="60" y2="50" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="32" x2="34" y2="26" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="32" x2="86" y2="26" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="50" x2="42" y2="70" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="50" x2="78" y2="70" stroke="#334155" stroke-width="4" stroke-linecap="round"/>` + end
+      };
+      return map[key] || map["stretch"];
+    }
+
+    function keyForToday(suffix){
+      const d = new Date();
+      const k = d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate();
+      return "strength-app-" + suffix + "-" + k;
+    }
+
+    const todayName = dayMap[new Date().getDay()];
+    const workout = workouts[todayName];
+
+    document.getElementById("weekLabel").textContent = "今天是 " + todayName;
+    document.getElementById("todayTitle").textContent = workout.title;
+    document.getElementById("todaySubtitle").textContent = workout.subtitle;
+    document.getElementById("todayIntro").textContent = workout.intro;
+    document.getElementById("dateText").textContent = new Date().toLocaleDateString("zh-CN");
+
+    const list = document.getElementById("exerciseList");
+    const checkList = document.getElementById("checkList");
+
+    workout.exercises.forEach((ex, idx) => {
+      const checked = localStorage.getItem(keyForToday("ex"+idx)) === "1";
+
+      const el = document.createElement("div");
+      el.className = "exercise";
+      el.innerHTML = `
+        <div class="exercise-grid">
+          <div>${iconSVG(ex.key)}</div>
+          <div>
+            <h3>${ex.name}</h3>
+            <div class="meta">${ex.meta}</div>
+            <ol class="steps">${ex.steps.map(s => `<li>${s}</li>`).join("")}</ol>
+          </div>
+        </div>
+      `;
+      list.appendChild(el);
+
+      const row = document.createElement("label");
+      row.className = "done";
+      row.innerHTML = `<input type="checkbox" ${checked ? "checked" : ""} onchange="saveExerciseDone(${idx}, this.checked)"> ${ex.name} 已完成`;
+      checkList.appendChild(row);
+    });
+
+    document.getElementById("allDone").checked = localStorage.getItem(keyForToday("all")) === "1";
+    document.getElementById("note").value = localStorage.getItem(keyForToday("note")) || "";
+
+    function saveExerciseDone(idx, checked){
+      localStorage.setItem(keyForToday("ex"+idx), checked ? "1" : "0");
+      updateSummaryStatus();
+    }
+
+    function saveSummaryDone(){
+      localStorage.setItem(keyForToday("all"), document.getElementById("allDone").checked ? "1" : "0");
+    }
+
+    function saveNote(){
+      localStorage.setItem(keyForToday("note"), document.getElementById("note").value);
+    }
+
+    function updateSummaryStatus(){
+      const total = workout.exercises.length;
+      let done = 0;
+      for (let i=0;i<total;i++){
+        if (localStorage.getItem(keyForToday("ex"+i)) === "1") done++;
+      }
+      if (done === total && total > 0){
+        document.getElementById("allDone").checked = true;
+        localStorage.setItem(keyForToday("all"), "1");
+      }
+    }
+
+    function resetToday(){
+      workout.exercises.forEach((_, idx) => localStorage.removeItem(keyForToday("ex"+idx)));
+      localStorage.removeItem(keyForToday("all"));
+      localStorage.removeItem(keyForToday("note"));
+      location.reload();
+    }
+
+    updateSummaryStatus();
+  </script>
 </body>
 </html>
